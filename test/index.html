@@ -114,6 +114,15 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Pretendard','Segoe UI',sans-s
 .blank-input{flex:1;padding:9px 12px;border:1.5px solid var(--border);border-radius:var(--r-sm);font-size:14px;font-family:inherit;color:var(--text);background:var(--white);transition:border-color 0.15s}
 .blank-input:focus{outline:none;border-color:var(--green-mid)}
 
+/* 모르겠어요 버튼 */
+.pass-row{display:flex;justify-content:flex-end;margin-top:6px}
+.pass-btn{padding:6px 12px;border:1.5px solid var(--border);border-radius:20px;background:var(--white);color:var(--text-sub);font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;white-space:nowrap;flex-shrink:0;-webkit-tap-highlight-color:transparent;transition:all 0.12s}
+.pass-btn.on{background:#555;border-color:#555;color:#fff}
+.subj-input.passed,.sub-input.passed,.blank-input.passed{background:#f1f1f1;color:var(--text-hint);border-style:dashed}
+.subj-input.need,.sub-input.need,.blank-input.need{border-color:var(--red);background:var(--red-light)}
+.blank-row .pass-btn{padding:6px 9px;font-size:11px}
+.toast{position:fixed;top:64px;left:50%;transform:translateX(-50%);color:white;padding:10px 18px;border-radius:20px;font-size:13px;font-weight:600;z-index:50;box-shadow:0 4px 12px rgba(0,0,0,0.2);max-width:92%;text-align:center;line-height:1.5}
+
 .submit-bar{position:fixed;bottom:0;left:0;right:0;background:var(--white);border-top:1px solid var(--border);padding:12px 16px;z-index:20;box-shadow:0 -2px 12px rgba(0,0,0,0.06)}
 .submit-bar-inner{max-width:600px;margin:0 auto;display:flex;align-items:center;gap:10px}
 .submit-info{font-size:13px;color:var(--text-sub);flex:1;line-height:1.4}
@@ -519,13 +528,14 @@ function renderText(q, idx, kind){
       <textarea class="subj-input" id="subj-${q.qid}" rows="${rows}" placeholder="${ph}"
         autocomplete="off" autocorrect="off" spellcheck="false"
         oninput="onSubjInput('${q.qid}',this.value)"></textarea>
+      <div class="pass-row">${passBtn(q.qid)}</div>
       ${hint}
     </div>`;
 }
 
 function renderGroup(q, idx){
   const kind = q.groupType;
-  const inner = q.subs.map(sub => sub.type === 'subgroup' ? renderSubgroup(sub) : renderLeaf(sub, kind)).join('');
+  const inner = q.subs.map(sub => sub.type === 'subgroup' ? renderSubgroup(sub, kind) : renderLeaf(sub, kind)).join('');
   let totalPts = 0;
   q.subs.forEach(sub => {
     if(sub.type === 'subgroup') sub.blanks.forEach(b => totalPts += b.points||0);
@@ -560,10 +570,11 @@ function renderLeaf(sub, kind){
       <textarea class="sub-input" id="subj-${sub.qid}" rows="${rows}" placeholder="답을 입력하세요"
         autocomplete="off" autocorrect="off" spellcheck="false"
         oninput="onSubjInput('${sub.qid}',this.value)"></textarea>
+      ${canPass(sub.type, kind) ? `<div class="pass-row">${passBtn(sub.qid)}</div>` : ''}
     </div>`;
 }
 
-function renderSubgroup(sub){
+function renderSubgroup(sub, kind){
   const pts = sub.blanks.reduce((a,b)=>a+(b.points||0),0);
   const blanksHtml = sub.blanks.map((b, i) => `
     <div class="blank-row">
@@ -571,6 +582,7 @@ function renderSubgroup(sub){
       <input class="blank-input" id="subj-${b.qid}" type="text" placeholder="답 입력"
         autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
         oninput="onSubjInput('${b.qid}',this.value)">
+      ${canPass(b.type, kind) ? passBtn(b.qid) : ''}
       <span class="sub-answered" id="check-${b.qid}"></span>
     </div>`).join('');
   return `
@@ -583,16 +595,58 @@ function renderSubgroup(sub){
     </div>`;
 }
 
+// ── 모르겠어요 ────────────────────────────────────────
+// 버튼을 누르면 답을 'I will pass.'로 저장 → 채점·오답 노트(안내형)·리포트는 기존 그대로 동작
+const PASS_VALUE = 'I will pass.';
+const PASS_PH = '모르겠어요';
+function canPass(type, kind){ return (type || kind) !== 'obj'; }
+function passBtn(qid){
+  return `<button type="button" class="pass-btn" id="pass-${qid}" onclick="togglePass('${qid}')">모르겠어요</button>`;
+}
+function setPassUI(qid, on){
+  const inp = $(`subj-${qid}`), btn = $(`pass-${qid}`);
+  if(inp){
+    if(on){ inp.dataset.ph = inp.dataset.ph || inp.placeholder; inp.value = ''; inp.placeholder = PASS_PH; }
+    else if(inp.dataset.ph){ inp.placeholder = inp.dataset.ph; }
+    inp.readOnly = on;
+    inp.classList.toggle('passed', on);
+    inp.classList.remove('need');
+  }
+  if(btn) btn.classList.toggle('on', on);
+}
+function togglePass(qid){
+  const on = answers[qid] !== PASS_VALUE;
+  if(on) answers[qid] = PASS_VALUE; else delete answers[qid];
+  setPassUI(qid, on);
+  const chk = $(`check-${qid}`); if(chk) chk.textContent = on ? '✓' : '';
+  if(!on){ const inp = $(`subj-${qid}`); if(inp) inp.focus(); }
+  updateGroupCheck(qid);
+  updateProgress(); saveDraft();
+}
+function passCount(){ return Object.values(answers).filter(v => v === PASS_VALUE).length; }
+function showToast(msg, color){
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.style.background = color || 'var(--green)';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(()=>{ t.style.transition='opacity 0.4s'; t.style.opacity='0'; }, 3200);
+  setTimeout(()=> t.remove(), 3700);
+}
+
 // ── 답안 핸들러 ───────────────────────────────────────
 function selectChoice(qid, val){
   document.querySelectorAll(`[id^="choice-${qid}-"]`).forEach(el => el.classList.remove('selected'));
   $(`choice-${qid}-${val}`).classList.add('selected');
   answers[qid] = String(val);
   const chk = $(`check-${qid}`); if(chk) chk.textContent = '✓';
+  const card = $(`choice-${qid}-${val}`).closest('.choices'); if(card) card.style.outline = '';
   updateProgress(); saveDraft();
 }
 
 function onSubjInput(qid, val){
+  if(answers[qid] === PASS_VALUE) return; // 모르겠어요 상태에서는 입력 잠금
+  const inp = $(`subj-${qid}`); if(inp) inp.classList.remove('need');
   if(val.trim()){
     answers[qid] = val.trim();
     const chk = $(`check-${qid}`); if(chk) chk.textContent = '✓';
@@ -627,6 +681,8 @@ function restoreAnswerUI(){
     if(type === 'obj'){
       const el = $(`choice-${qid}-${saved}`);
       if(el) el.classList.add('selected');
+    } else if(saved === PASS_VALUE && $(`pass-${qid}`)){
+      setPassUI(qid, true);
     } else {
       const ta = $(`subj-${qid}`);
       if(ta) ta.value = saved;
@@ -638,12 +694,7 @@ function restoreAnswerUI(){
   if(restored > 0) showRestoreToast(restored);
 }
 function showRestoreToast(count){
-  const t = document.createElement('div');
-  t.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);background:var(--green);color:white;padding:10px 18px;border-radius:20px;font-size:13px;font-weight:600;z-index:50;box-shadow:0 4px 12px rgba(0,0,0,0.2)';
-  t.textContent = `이전에 입력한 ${count}개 답안을 복구했어요`;
-  document.body.appendChild(t);
-  setTimeout(()=>{ t.style.transition='opacity 0.4s'; t.style.opacity='0'; }, 2600);
-  setTimeout(()=> t.remove(), 3100);
+  showToast(`이전에 입력한 ${count}개 답안을 복구했어요`);
 }
 
 // ── 진행도 ────────────────────────────────────────────
@@ -654,12 +705,38 @@ function updateProgress(){
   $('progress-fill').style.width = pct + '%';
   $('progress-count').textContent = `${done} / ${total}`;
   $('progress-text').textContent = done===total ? '모든 빈칸 입력 완료 🎉' : '답안 입력 중';
-  $('submit-info-text').textContent = done<total ? `${total-done}칸 남았어요` : '전체 입력 완료';
-  $('submit-btn').disabled = done < total;
+  const pc = passCount();
+  $('submit-info-text').textContent = (done<total ? `${total-done}칸 남았어요` : '전체 입력 완료')
+    + (pc ? ` · 모르겠어요 ${pc}개` : '');
+  // 빈칸이 있어도 누를 수 있게 두고, 누르면 빈칸을 안내함
+  $('submit-btn').disabled = false;
+}
+
+// ── 빈칸 안내 ─────────────────────────────────────────
+function checkEmpty(){
+  const empty = collectBlankQids().filter(({qid}) => answers[qid] === undefined);
+  if(!empty.length) return true;
+  let first = null;
+  empty.forEach(({qid, type}) => {
+    let el;
+    if(type === 'obj' && !$(`subj-${qid}`)){
+      const c = $(`choice-${qid}-1`);
+      el = c ? c.closest('.choices') : null;
+      if(el) el.style.outline = '2px solid var(--red)';
+    } else {
+      el = $(`subj-${qid}`);
+      if(el) el.classList.add('need');
+    }
+    if(!first && el) first = el;
+  });
+  if(first) first.scrollIntoView({ behavior:'smooth', block:'center' });
+  showToast(`아직 ${empty.length}칸이 비어 있어요. 답을 쓰거나 '모르겠어요'를 눌러 주세요.`, 'var(--red)');
+  return false;
 }
 
 // ── 제출 ──────────────────────────────────────────────
 function doSubmit(){
+  if(!checkEmpty()) return;
   const btn = $('submit-btn');
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span>제출 중...';
@@ -691,7 +768,9 @@ function showDone(){
   $('done-code').textContent = memberCode;
   $('done-test').textContent = currentTestId;
   $('done-time').textContent = new Date().toLocaleString('ko-KR');
-  $('done-answered').textContent = Object.keys(answers).length + ' / ' + collectBlankQids().length + '칸';
+  const pc = passCount();
+  $('done-answered').textContent = Object.keys(answers).length + ' / ' + collectBlankQids().length + '칸'
+    + (pc ? ` (모르겠어요 ${pc})` : '');
 }
 
 function showScreen(name){
