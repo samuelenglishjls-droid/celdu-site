@@ -124,7 +124,8 @@ function add(role, text){
 function render(el, text){
   const lines = text.trimEnd().split("\n");
   let src = "";
-  if (/^근거\s*:/.test(lines[lines.length-1] || "")) src = lines.pop().replace(/^근거\s*:\s*/, "");
+  while (lines.length && !lines[lines.length-1].trim()) lines.pop();
+  if (/^[-·\s]*근거\s*:/.test(lines[lines.length-1] || "")) src = lines.pop().replace(/^[-·\s]*근거\s*:\s*/, "");
   el.textContent = lines.join("\n").trimEnd();
   if (src){ const s = document.createElement("span"); s.className = "src"; s.textContent = "근거 · " + src; el.appendChild(document.createElement("br")); el.appendChild(s); }
 }
