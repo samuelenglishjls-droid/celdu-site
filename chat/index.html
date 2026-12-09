@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>학원 안내 도우미</title>
+<meta name="claude:search" content="학원 규정을 학부모가 질문으로 확인하는 안내 챗봇 시험판입니다. 교육비 납부, 환불, 교재, 온라인 학습, 보강 기준을 물으면 해당 분원 규정만 근거로 답합니다. 남색과 주황색의 채팅 화면에 자주 묻는 질문 버튼과 연락처가 있습니다. FAQ 챗봇, 고객 안내 봇.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 친절하고 단정한 학원 안내 창구. IDEA: 학원 안내데스크의 상담 카드.
+   PICTURE: 채팅 창 자체가 주인공, 위에 분원 명찰. COLOUR: 정상어학원 남색 + 주황 + 분홍 포인트.
+   TYPE: Noto Sans KR 900 제목, 400 본문. LAYOUT: 한 열 채팅, 넓은 화면에선 오른쪽에 연락처 카드. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fa,#0b1726);--card:light-dark(#fff,#12233a);--ink:light-dark(#10233d,#e8eef7);--soft:light-dark(#5b6b82,#9fb0c6);--navy:#0d3466;--orange:#f7a11a;--pink:#e8195a;--line:light-dark(#dfe5ee,#22364f);--me:light-dark(#0d3466,#2a5a99);--bot:light-dark(#fff,#16304e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--navy);color:#fff;padding:18px max(5vw,16px) 22px;border-bottom:6px solid var(--orange)}
+.top .in{max-width:1100px;margin:0 auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.badge{width:48px;height:48px;border-radius:14px;background:var(--orange);display:grid;place-items:center;flex:none}
+.top h1{margin:0;font-size:clamp(22px,3.4vw,32px);line-height:1.1;font-weight:900}
+.top p{margin:2px 0 0;color:#c9d7ea;font-size:14px}
+.test{margin-left:auto;background:var(--pink);color:#fff;font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px}
+</style>
+<header class="top"><div class="in">
+  <div class="badge" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#0d3466" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 10h6"/></svg></div>
+  <div><h1 id="title">학원 안내 도우미</h1><p id="sub">규정에 대해 궁금한 점을 물어보세요</p></div>
+  <span class="test">테스트 버전</span>
+</div></header>
+
+<style>
+.wrap{max-width:1100px;margin:0 auto;padding:24px max(5vw,16px) 40px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.chat{background:var(--card);border:1px solid var(--line);border-radius:20px;display:flex;flex-direction:column;height:min(78vh,760px);min-height:480px;overflow:hidden}
+.log{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:14px}
+.msg{max-width:86%;padding:12px 16px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.bot{background:var(--bot);border:1px solid var(--line);border-top-left-radius:4px;align-self:flex-start}
+.me{background:var(--me);color:#fff;border-top-right-radius:4px;align-self:flex-end}
+.src{display:inline-block;margin-top:8px;font-size:13px;font-weight:700;color:var(--navy);background:light-dark(#fff3dc,#3a2c10);color:light-dark(#8a5300,#ffcf7a);padding:2px 10px;border-radius:999px}
+.wait{color:var(--soft)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;padding:0 20px 12px}
+.chip{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer;font-size:14px}
+.chip:hover{border-color:var(--orange)}
+form{display:flex;gap:10px;padding:14px;border-top:1px solid var(--line);background:light-dark(#fafbfd,#0f1f33)}
+form textarea{flex:1;resize:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:11px 14px;font-size:16px;min-height:48px;max-height:140px}
+form button{flex:none;border:0;background:var(--orange);color:#10233d;font-weight:900;border-radius:14px;padding:0 20px;min-height:48px;cursor:pointer}
+form button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+</style>
+<main class="wrap">
+<section class="chat" aria-label="안내 대화">
+  <div class="log" id="log" aria-live="polite"></div>
+  <div class="chips" id="chips"></div>
+  <form id="f"><textarea id="q" rows="1" placeholder="예: 아파서 결석하면 보강되나요?" aria-label="질문 입력"></textarea><button id="send" type="submit">보내기</button></form>
+</section>
+
+<style>
+.side{display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 20px}
+.card h2{margin:0 0 10px;font-size:17px;font-weight:900}
+.card dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;font-size:15px}
+.card dt{color:var(--soft)}.card dd{margin:0;font-weight:700;white-space:nowrap}
+.note{font-size:14px;color:var(--soft);margin:0}
+.switch{display:flex;flex-wrap:wrap;gap:6px}
+.switch a{font-size:13px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);color:var(--ink);text-decoration:none}
+.switch a[aria-current]{background:var(--navy);color:#fff;border-color:var(--navy)}
+</style>
+<aside class="side">
+  <div class="card"><h2>분원 연락처</h2><dl id="contact"></dl></div>
+  <div class="card"><h2>이용 안내</h2><p class="note">도우미는 이 분원의 안내 규정만 근거로 답합니다. 우리 아이 출결, 보강 확정, 환불 금액처럼 개별 확인이 필요한 내용은 분원으로 문의해 주세요.</p></div>
+  <div class="card"><h2>테스트용 분원 전환</h2><p class="note" style="margin-bottom:10px">실제 배포 때는 분원별 링크만 공유하고 이 칸은 없앱니다.</p><nav class="switch" id="switch"></nav></div>
+</aside>
+</main>
+
+<script>
+{
+const BRANCHES = {
+  eungye: {
+    name: "시흥은계분원", phone: "031-503-7711", sms: "010-6214-7711", kakao: "eungyejls",
+    blog: "blog.naver.com/box1042", ready: true,
+    chips: ["교육비는 언제 내나요?", "아파서 결석하면 보강되나요?", "여행으로 빠지면 보강되나요?", "중간에 그만두면 환불되나요?", "교재는 어디서 사나요?", "온라인 숙제는 어떻게 확인하나요?"],
+    
+  },
+  namdong:  { name: "인천남동분원", ready: false },
+  inha:     { name: "인천인하분원", ready: false },
+  okgil:    { name: "부천소사옥길분원", ready: false },
+  myeongji: { name: "부산명지국제분원", ready: false },
+  yulha:    { name: "김해율하분원", ready: false }
+};
+const DEFAULT = "eungye";
+const $ = id => document.getElementById(id);
+const log = $("log"), q = $("q"), send = $("send"), chipsEl = $("chips");
+let key, B, history = [], busy = false;
+const API = "https://script.google.com/macros/s/AKfycbzDOs2aXeV5TDPxNy5C2lXMspyoPtofxZrFlv-DyrU8-ecsxl1CrZwKAVfKKNL8y7i6/exec";
+let client = "anon";
+try { client = localStorage.getItem("cb_client") || (Math.random().toString(36).slice(2) + Date.now().toString(36)); localStorage.setItem("cb_client", client); } catch(e) { client = Math.random().toString(36).slice(2); }
+
+// 다른 분원·학원과의 비교 질문은 모델에 보내기 전에 막는다
+const PLACE = /(분원|지점|캠퍼스|학원)/;
+const OTHER = /(다른|타|딴|옆|여러)\s*(분원|지점|캠퍼스|학원)|분원\s*(별|마다|끼리)|지점\s*(별|마다)/;
+const COMPARE = /(비교|차이|다르|똑같|같은가|같나요|같아요|더\s*(싸|비싸|좋|나은))/;
+function blocked(text){
+  if (OTHER.test(text)) return true;
+  const others = Object.entries(BRANCHES).filter(([k]) => k !== key)
+    .flatMap(([,b]) => [b.name, b.name.replace(/분원$/, "")]).concat(["남동","인하분원","인하점","옥길","명지","율하","은계"].filter(n => !B.name.includes(n)));
+  if (others.some(n => text.includes(n))) return true;
+  return COMPARE.test(text) && PLACE.test(text) && !/CHESS|ACE|체스|에이스/i.test(text);
+}
+const blockedReply = () => `죄송하지만 이 도우미는 ${B.name}의 안내 규정만 안내해 드리고 있어요. 다른 분원이나 다른 학원의 운영 기준은 안내하거나 비교해 드릴 수 없는 점 양해 부탁드립니다.\n\n${B.name} 규정 중 궁금하신 점이 있으면 편하게 물어봐 주세요.`;
+
+function add(role, text){
+  const d = document.createElement("div");
+  d.className = "msg " + (role === "me" ? "me" : "bot");
+  render(d, text);
+  log.appendChild(d); log.scrollTop = log.scrollHeight;
+  return d;
+}
+function render(el, text){
+  const lines = text.trimEnd().split("\n");
+  let src = "";
+  if (/^근거\s*:/.test(lines[lines.length-1] || "")) src = lines.pop().replace(/^근거\s*:\s*/, "");
+  el.textContent = lines.join("\n").trimEnd();
+  if (src){ const s = document.createElement("span"); s.className = "src"; s.textContent = "근거 · " + src; el.appendChild(document.createElement("br")); el.appendChild(s); }
+}
+
+async function ask(text){
+  text = text.trim();
+  if (!text || busy) return;
+  add("me", text); q.value = ""; fit();
+  if (blocked(text)){ add("bot", blockedReply()); return; }
+  busy = true; send.disabled = true;
+  const el = add("bot", "답변을 준비하고 있어요…"); el.classList.add("wait");
+  try {
+    const res = await fetch(API, { method: "POST", body: JSON.stringify({ branch: key, question: text, client, history: history.slice(-4) }) });
+    const data = await res.json();
+    el.classList.remove("wait");
+    if (data.ok) { render(el, data.answer); if (!data.blocked) history.push({ q: text, a: data.answer }); }
+    else if (data.error === "rate_limited") el.textContent = "질문이 많아 잠시 쉬고 있어요. 조금 뒤에 다시 물어봐 주세요.";
+    else el.textContent = "답변을 가져오지 못했어요. 분원 대표번호 " + B.phone + "로 문의해 주세요.";
+  } catch(e){
+    el.classList.remove("wait");
+    el.textContent = "연결이 원활하지 않아요. 잠시 뒤 다시 시도하시거나 분원 대표번호 " + B.phone + "로 문의해 주세요.";
+  } finally { busy = false; send.disabled = false; log.scrollTop = log.scrollHeight; }
+}
+
+function fit(){ q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 140) + "px"; }
+
+function load(){
+  const h = location.hash.slice(1);
+  key = BRANCHES[h] ? h : DEFAULT;
+  B = BRANCHES[key];
+  history = []; log.innerHTML = ""; chipsEl.innerHTML = "";
+  $("title").textContent = "정상어학원 " + B.name;
+  document.title = B.name + " 안내 도우미";
+  $("switch").innerHTML = Object.entries(BRANCHES).map(([k,b]) => `<a href="#${k}"${k===key?' aria-current="page"':''}>${b.name.replace("분원","")}${b.ready?"":" (준비 중)"}</a>`).join("");
+  const c = $("contact"); c.innerHTML = "";
+  const rows = B.ready ? [["대표번호",B.phone],["문자",B.sms],["카카오톡",B.kakao],["블로그",B.blog]] : [["상태","규정 준비 중"]];
+  rows.forEach(([t,v]) => { const dt=document.createElement("dt"); dt.textContent=t; const dd=document.createElement("dd"); dd.textContent=v; c.append(dt,dd); });
+  if (!B.ready){
+    $("sub").textContent = "이 분원의 안내 규정은 준비 중입니다";
+    add("bot", `${B.name}의 안내 규정을 준비하고 있어요. 그동안 궁금하신 점은 분원으로 직접 문의해 주세요.`);
+    q.disabled = true; send.disabled = true; return;
+  }
+  q.disabled = false; send.disabled = false;
+  $("sub").textContent = "학원 규정에 대해 궁금한 점을 물어보세요";
+  add("bot", `안녕하세요, 학부모님. 정상어학원 ${B.name} 안내 도우미입니다.\n교육비 납부, 환불, 교재, 온라인 학습, 보강 기준 등 학원 규정에 대해 물어봐 주세요.`);
+  B.chips.forEach(t => { const b = document.createElement("button"); b.type="button"; b.className="chip"; b.textContent=t; b.addEventListener("click", () => ask(t)); chipsEl.appendChild(b); });
+}
+
+$("f").addEventListener("submit", e => { e.preventDefault(); ask(q.value); });
+q.addEventListener("input", fit);
+q.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); ask(q.value); } });
+window.addEventListener("hashchange", load);
+load();
+}
+</script>
+</body>
+</html>
